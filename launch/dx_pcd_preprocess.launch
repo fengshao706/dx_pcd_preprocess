@@ -1,0 +1,5 @@
+<launch>
+  <node pkg="dx_pcd_preprocess" type="dx_pcd_preprocess" name="dx_pcd_preprocess" output="screen">
+    <param name="config_file_path" value="$(find dx_pcd_preprocess)/config/config.json"/>
+  </node>
+</launch>

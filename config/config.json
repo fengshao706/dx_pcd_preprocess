@@ -1,0 +1,24 @@
+{
+  "pcd_file_path": "/home/wjr/rm/jelly_ws/src/rm_sentry/localization/dx_pcd_preprocess/maps/rmul2026_origin.pcd",
+  "azimuth_bins": 900,
+  "elevation_bins": 96,
+  "preprocess": {
+    "voxel_leaf": 0.05,
+    "globalmap_filtered_output_path": "/home/wjr/rm/jelly_ws/src/rm_sentry/localization/dx_pcd_preprocess/output",
+    "globalmap_filtered_output_name": "globalmap_filtered",
+    "sample_output_path": "/home/wjr/rm/jelly_ws/src/rm_sentry/localization/dx_pcd_preprocess/output",
+    "lidar": {
+      "min_distance": 0.3,
+      "max_distance": 60.0,
+      "fov_down": 0.0,
+      "fov_up": 1.57,
+      "lidar_z": 0.0
+    },
+    "xy_step": 1.0,
+    "yaw_step": 6.2832,
+    "x_min": -0.1,
+    "y_min": -0.1,
+    "x_max": 10.0,
+    "y_max": 10.0
+  }
+}
