@@ -1,5 +1,5 @@
 {
-  "pcd_file_path": "/home/wjr/rm/jelly_ws/src/rm_sentry/localization/dx_pcd_preprocess/maps/rmul2026_origin.pcd",
+  "pcd_file_path": "/home/wjr/rm/jelly_ws/src/rm_sentry/localization/dx_pcd_preprocess/maps/changdi_origin.pcd",
   "azimuth_bins": 900,
   "elevation_bins": 96,
   "preprocess": {
@@ -12,13 +12,19 @@
       "max_distance": 60.0,
       "fov_down": 0.0,
       "fov_up": 1.57,
-      "lidar_z": 0.0
+      "base_z": 0.0,
+      "extrinsic_base_lidar": [
+        1.0, 0.0, 0.0, 0.0,
+        0.0, 0.70710678, 0.70710678, 0.0,
+        0.0, -0.70710678, 0.70710678, 0.0,
+        0.0, 0.0, 0.0, 1.0
+      ]
     },
     "xy_step": 1.0,
-    "yaw_step": 6.2832,
-    "x_min": -0.1,
-    "y_min": -0.1,
-    "x_max": 10.0,
-    "y_max": 10.0
+    "yaw_step": 3.1416,
+    "x_min": -3.4,
+    "y_min": -3.0,
+    "x_max": 14.0,
+    "y_max": 6.3
   }
 }

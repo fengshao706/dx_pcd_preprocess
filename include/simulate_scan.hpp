@@ -87,7 +87,7 @@ private:
     double max_distance = config_server_.get<double>("preprocess/lidar/max_distance",60.0);
     double fov_down = config_server_.get<double>("preprocess/lidar/fov_down",0.0);
     double fov_up = config_server_.get<double>("preprocess/lidar/fov_up",1.57);
-    double lidar_z = config_server_.get<double>("preprocess/lidar/lidar_z",0.2);
+    double base_z = config_server_.get<double>("preprocess/lidar/base_z",0.0);
     double xy_step = config_server_.get<double>("preprocess/xy_step",1.0);
     double yaw_step = config_server_.get<double>("preprocess/yaw_step",6.2832);
     double x_min = config_server_.get<double>("preprocess/x_min",-0.1);
@@ -97,13 +97,38 @@ private:
     double azimuth_bins = config_server_.get<double>("azimuth_bins",360);
     double elevation_bins = config_server_.get<double>("elevation_bins",30);
 
+    const std::vector<double> extrinsic_default = {1.0, 0.0, 0.0, 0.0,
+                                                   0.0, 1.0, 0.0, 0.0,
+                                                   0.0, 0.0, 1.0, 0.0,
+                                                   0.0, 0.0, 0.0, 1.0};
+    const std::vector<double> extrinsic =
+      config_server_.get<std::vector<double>>("preprocess/lidar/extrinsic_base_lidar", extrinsic_default);
+
+    Eigen::Matrix4d T_bs = Eigen::Matrix4d::Identity(); //base2sensor的变换矩阵
+    if (extrinsic.size() == 16)
+    {
+      for (int r = 0; r < 4; ++r)
+      {
+        for (int c = 0; c < 4; ++c)
+        {
+          T_bs(r, c) = extrinsic[static_cast<std::size_t>(r * 4 + c)];
+        }
+      }
+    }
+    else
+    {
+      ROS_ERROR("extrinsic_base_lidar must have 16 elements, fallback to identity");
+    }
+    const Eigen::Matrix3d R_bs = T_bs.block<3, 3>(0, 0);
+    const Eigen::Vector3d t_bs = T_bs.block<3, 1>(0, 3);
+
     const double min_r2 = min_distance * min_distance;
     const double max_r2 = max_distance * max_distance;
 
     pcl::PointCloud<pcl::PointXYZI> global_map;
     pcl::fromPCLPointCloud2(globalmap_filtered_, global_map);
 
-    std::vector<Eigen::Matrix4d> poses;
+    std::vector<Eigen::Matrix4d> poses; //存储map2base的位姿集合
     if (xy_step <= 0.0 || yaw_step <= 0.0) {
       throw "xy_step and yaw_step error !!!";
     }
@@ -119,7 +144,7 @@ private:
           pose(0, 1) = -std::sin(yaw);
           pose(1, 0) = std::sin(yaw);
           pose(1, 1) = std::cos(yaw);
-          pose.block<3, 1>(0, 3) << x , y , lidar_z;
+          pose.block<3, 1>(0, 3) << x , y , base_z;
 
           poses.push_back(pose);
         }
@@ -131,10 +156,11 @@ private:
 
     for (const auto& pose : poses)
     {
-      const double fov_span = fov_up - fov_down; // 视场跨度，仅用于仰角分箱归一化
-      const Eigen::Matrix3d r_ms = pose.block <3,3> (0, 0); //sensor坐标系在map坐标系下位姿的旋转部分
-      const Eigen::Matrix3d r_sm = r_ms.transpose(); //map坐标系在sensor坐标系下位姿的旋转部分
-      const Eigen::Vector3d t_ms = pose.block <3,1> (0, 3); // map 系下传感器位置
+      const double fov_span = fov_up - fov_down;
+      const Eigen::Matrix4d T_ms = pose * T_bs;
+      const Eigen::Matrix3d r_ms = T_ms.block<3, 3>(0, 0);
+      const Eigen::Matrix3d r_sm = r_ms.transpose();
+      const Eigen::Vector3d t_ms = T_ms.block<3, 1>(0, 3);
 
       pcl::PointCloud<pcl::PointXYZI> frame;
 
@@ -199,8 +225,21 @@ private:
           frame.push_back(bin.point);
         }
       }
+      pcl::PointCloud<pcl::PointXYZI> frame_base;
+      frame_base.reserve(frame.size());
+      for (const auto& point : frame)
+      {
+        const Eigen::Vector3d pb = R_bs * Eigen::Vector3d(point.x, point.y, point.z) + t_bs;
+        pcl::PointXYZI base_point;
+        base_point.x = static_cast<float>(pb.x());
+        base_point.y = static_cast<float>(pb.y());
+        base_point.z = static_cast<float>(pb.z());
+        base_point.intensity = point.intensity;
+        frame_base.push_back(base_point);
+      }
+
       SimulatedFrame simulated_frame;
-      simulated_frame.cloud = frame;
+      simulated_frame.cloud = std::move(frame_base);
       simulated_frame.pose = pose;
       simulated_frame.scan_context = sc_manager_.makeScancontext(simulated_frame.cloud);
       simulate_scans_.push_back(std::move(simulated_frame));
@@ -310,6 +349,10 @@ private:
     csv << std::fixed << std::setprecision(6);
 
     for (std::size_t i = 0; i < simulate_scans_.size(); ++i) {
+      if (simulate_scans_[i].cloud.empty()) {
+        ROS_WARN("Skip empty cloud at frame %lu", static_cast<unsigned long>(i));
+        continue;
+      }
       std::ostringstream file_name;
       file_name << std::setfill('0') << std::setw(5) << i << ".pcd";
 
